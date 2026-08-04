@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demo Completo com IA — Atendente Automático</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, 'Segoe UI', Roboto, sans-serif;
+    background: #0b141a;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .demo-bar {
+    width: 100%;
+    background: #1f2c34;
+    color: #cfd8dc;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 13px;
+  }
+  .demo-bar a { color: #8fd3c7; text-decoration: none; }
+  .demo-bar button {
+    background: #2a3942; border: 1px solid #3b4a54; color: #e9edef;
+    padding: 6px 14px; border-radius: 999px; font-size: 13px; cursor: pointer;
+  }
+  .demo-bar button.active { background: #25D366; color: #052e16; border-color: #25D366; font-weight: 700; }
+  .tabs {
+    width: 100%;
+    max-width: 430px;
+    display: flex;
+    background: #111b21;
+  }
+  .tabs button {
+    flex: 1;
+    background: none; border: none;
+    color: #8696a0;
+    font-size: 14px; font-weight: 700;
+    padding: 12px;
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+  }
+  .tabs button.active { color: #25D366; border-bottom-color: #25D366; }
+  .tabs .badge {
+    background: #25D366; color: #052e16; border-radius: 999px;
+    font-size: 11px; padding: 1px 7px; margin-left: 6px;
+  }
+  .phone {
+    width: 100%;
+    max-width: 430px;
+    height: calc(100vh - 89px);
+    max-height: 820px;
+    display: flex;
+    flex-direction: column;
+    background: #ECE5DD;
+  }
+  .wa-header {
+    background: #075E54; color: #fff;
+    padding: 12px 16px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .avatar {
+    width: 40px; height: 40px; border-radius: 50%;
+    background: #fff; display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+  }
+  .wa-header .info { flex: 1; }
+  .wa-header .name { font-weight: 700; font-size: 16px; }
+  .wa-header .status { font-size: 12px; opacity: .85; }
+  .ia-tag {
+    background: rgba(255,255,255,.18); font-size: 11px; font-weight: 700;
+    padding: 3px 9px; border-radius: 999px;
+  }
+  .chat {
+    flex: 1; overflow-y: auto;
+    padding: 14px 10px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .msg {
+    max-width: 84%;
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-size: 14.5px;
+    line-height: 1.45;
+    white-space: pre-line;
+    box-shadow: 0 1px 1px rgba(0,0,0,.08);
+    animation: pop .18s ease-out;
+  }
+  @keyframes pop { from { opacity: 0; transform: translateY(6px); } }
+  .msg.bot { background: #fff; align-self: flex-start; border-top-left-radius: 2px; }
+  .msg.user { background: #DCF8C6; align-self: flex-end; border-top-right-radius: 2px; }
+  .msg b { color: #075E54; }
+  .msg .time { display: block; font-size: 10px; color: #999; text-align: right; margin-top: 3px; }
+  .pix-box {
+    background: #fff; border: 2px dashed #25D366; border-radius: 12px;
+    padding: 12px; text-align: center; margin-top: 6px;
+  }
+  .pix-qr {
+    display: grid;
+    grid-template-columns: repeat(11, 9px);
+    gap: 1px;
+    justify-content: center;
+    margin: 8px auto;
+  }
+  .pix-qr i { width: 9px; height: 9px; background: #111; }
+  .pix-qr i.w { background: #fff; }
+  .pix-code {
+    font-family: monospace; font-size: 10.5px; color: #555;
+    background: #f2f2f2; border-radius: 6px; padding: 6px; word-break: break-all;
+    margin-top: 6px;
+  }
+  .typing { align-self: flex-start; background: #fff; border-radius: 10px; padding: 10px 14px; box-shadow: 0 1px 1px rgba(0,0,0,.08); }
+  .typing span {
+    display: inline-block; width: 7px; height: 7px; margin: 0 1.5px;
+    background: #bbb; border-radius: 50%; animation: blink 1.2s infinite;
+  }
+  .typing span:nth-child(2) { animation-delay: .2s; }
+  .typing span:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 80%, 100% { opacity: .3; } 40% { opacity: 1; } }
+  .hints {
+    padding: 6px 10px;
+    display: flex; flex-wrap: wrap; gap: 6px;
+    background: #ECE5DD;
+    border-top: 1px solid #ddd4cb;
+  }
+  .hints button {
+    background: #fff; border: 1px solid #25D366; color: #075E54;
+    font-weight: 600; font-size: 12.5px;
+    padding: 7px 12px; border-radius: 999px; cursor: pointer;
+  }
+  .inputbar { display: flex; gap: 8px; padding: 8px 10px; background: #f0f0f0; }
+  .inputbar input {
+    flex: 1; border: none; border-radius: 999px;
+    padding: 11px 16px; font-size: 14.5px; outline: none;
+  }
+  .inputbar button {
+    width: 44px; height: 44px; border-radius: 50%; border: none;
+    background: #25D366; color: #fff; font-size: 18px; cursor: pointer;
+  }
+  /* -------- painel do dono -------- */
+  .panel {
+    width: 100%; max-width: 430px;
+    height: calc(100vh - 89px); max-height: 820px;
+    background: #111b21; color: #e9edef;
+    display: none; flex-direction: column;
+    overflow-y: auto;
+    padding: 14px;
+    gap: 12px;
+  }
+  .panel h2 { font-size: 16px; color: #25D366; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .stat {
+    background: #1f2c34; border-radius: 10px; padding: 10px; text-align: center;
+  }
+  .stat .v { font-size: 18px; font-weight: 800; color: #25D366; }
+  .stat .l { font-size: 11px; color: #8696a0; }
+  .order-card {
+    background: #1f2c34; border-radius: 12px; padding: 12px;
+    border-left: 4px solid #f5a623;
+    animation: pop .25s ease-out;
+  }
+  .order-card.s1 { border-left-color: #4fc3f7; }
+  .order-card.s2 { border-left-color: #25D366; }
+  .order-card .top { display: flex; justify-content: space-between; font-weight: 700; font-size: 14px; }
+  .order-card .st { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #f5a62333; color: #f5a623; }
+  .order-card.s1 .st { background: #4fc3f733; color: #4fc3f7; }
+  .order-card.s2 .st { background: #25D36633; color: #25D366; }
+  .order-card .items { font-size: 13px; color: #cfd8dc; margin: 8px 0; white-space: pre-line; }
+  .order-card .meta { font-size: 12px; color: #8696a0; margin-bottom: 8px; }
+  .order-card button {
+    width: 100%; border: none; border-radius: 8px; padding: 9px;
+    font-weight: 700; font-size: 13px; cursor: pointer;
+    background: #25D366; color: #052e16;
+  }
+  .empty { color: #8696a0; font-size: 13px; text-align: center; padding: 30px 10px; }
+</style>
+</head>
+<body>
+  <div class="demo-bar">
+    <a href="index.html">← voltar</a>
+    <span>DEMO · Plano Completo com IA (R$ 197/mês) — negócio:</span>
+    <button id="bizZaqueu" class="active" onclick="setBiz('zaqueu')">🍔 Lanches do Zaqueu</button>
+    <button id="bizRodrigo" onclick="setBiz('rodrigo')">🍧 Açaíteria do Rodrigo</button>
+  </div>
+
+  <div class="tabs">
+    <button id="tabChat" class="active" onclick="showTab('chat')">💬 Conversa do cliente</button>
+    <button id="tabPanel" onclick="showTab('panel')">📊 Painel do dono<span class="badge" id="orderBadge" style="display:none">0</span></button>
+  </div>
+
+  <div class="phone" id="phoneView">
+    <div class="wa-header">
+      <div class="avatar" id="hAvatar">🍔</div>
+      <div class="info">
+        <div class="name" id="hName">Lanches do Zaqueu</div>
+        <div class="status">online · atendente com IA</div>
+      </div>
+      <span class="ia-tag">✨ IA</span>
+    </div>
+    <div class="chat" id="chat"></div>
+    <div class="hints" id="hints"></div>
+    <div class="inputbar">
+      <input id="txt" placeholder="Escreva como quiser… a IA entende 😉"
+             onkeydown="if(event.key==='Enter')sendText()">
+      <button onclick="sendText()">➤</button>
+    </div>
+  </div>
+
+  <div class="panel" id="panelView">
+    <h2>📊 Painel do dono — <span id="pBizName">Lanches do Zaqueu</span></h2>
+    <div class="stats">
+      <div class="stat"><div class="v" id="stOrders">12</div><div class="l">pedidos hoje</div></div>
+      <div class="stat"><div class="v" id="stRevenue">R$ 486</div><div class="l">faturamento</div></div>
+      <div class="stat"><div class="v" id="stTicket">R$ 40</div><div class="l">ticket médio</div></div>
+    </div>
+    <h2>🔔 Pedidos em andamento</h2>
+    <div id="ordersList">
+      <div class="empty">Os pedidos feitos na aba "Conversa do cliente" aparecem aqui em tempo real. Faça um pedido para testar! 👈</div>
+    </div>
+  </div>
+
+<script>
+const BIZ = {
+  zaqueu: {
+    name: 'Lanches do Zaqueu', emoji: '🍔', delivFee: 5, prepMin: 40,
+    hours: 'Terça a domingo, das 18h às 23h30',
+    items: [
+      { n: 'X-Burger', p: 18, k: ['x burger', 'xburger', 'x-burger', 'burger'] },
+      { n: 'X-Salada', p: 20, k: ['x salada', 'xsalada', 'x-salada', 'salada'] },
+      { n: 'X-Bacon', p: 24, k: ['x bacon', 'xbacon', 'x-bacon', 'bacon'] },
+      { n: 'X-Tudo', p: 28, k: ['x tudo', 'xtudo', 'x-tudo', 'tudo'] },
+      { n: 'Batata frita', p: 12, k: ['batata', 'fritas'] },
+      { n: 'Coca-Cola lata', p: 6, k: ['coca', 'refri', 'refrigerante'] },
+      { n: 'Suco de laranja', p: 8, k: ['suco', 'laranja'] },
+      { n: 'Água', p: 4, k: ['agua'] },
+    ],
+    extras: [],
+    hintOrder: 'quero um x-bacon sem cebola e uma coca',
+  },
+  rodrigo: {
+    name: 'Açaíteria do Rodrigo', emoji: '🍧', delivFee: 4, prepMin: 25,
+    hours: 'Todos os dias, das 13h às 22h',
+    items: [
+      { n: 'Açaí 300ml', p: 14, k: ['300'] },
+      { n: 'Açaí 500ml', p: 18, k: ['500'] },
+      { n: 'Açaí 700ml', p: 24, k: ['700'] },
+      { n: 'Barca de açaí', p: 38, k: ['barca'] },
+      { n: 'Vitamina de açaí', p: 15, k: ['vitamina'] },
+      { n: 'Água', p: 4, k: ['agua'] },
+    ],
+    extras: [
+      { n: 'Leite ninho', p: 3, k: ['ninho'] },
+      { n: 'Granola', p: 2, k: ['granola'] },
+      { n: 'Morango', p: 4, k: ['morango'] },
+      { n: 'Banana', p: 2, k: ['banana'] },
+      { n: 'Paçoca', p: 3, k: ['pacoca'] },
+      { n: 'Leite condensado', p: 3, k: ['condensado'] },
+      { n: 'Nutella', p: 5, k: ['nutella'] },
+    ],
+    hintOrder: 'quero um açaí 500 com ninho e morango',
+  },
+};
+
+const QTY = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, 'três': 3, quatro: 4 };
+
+let biz = BIZ.zaqueu;
+let cart = [];          // { item, extras: [], note }
+let stage = 'shop';     // shop | address | troco
+let order = {};
+let orders = [];        // painel do dono
+let orderNum = 46;
+let stats = { orders: 12, revenue: 486 };
+
+const chat = document.getElementById('chat');
+const hints = document.getElementById('hints');
+const txt = document.getElementById('txt');
+
+const money = v => 'R$ ' + v.toFixed(2).replace('.', ',');
+const now = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const lineTotal = l => l.item.p + l.extras.reduce((s, e) => s + e.p, 0);
+const cartTotal = () => cart.reduce((s, l) => s + lineTotal(l), 0);
+
+function addMsg(who, html) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + who;
+  d.innerHTML = html + `<span class="time">${now()}</span>`;
+  chat.appendChild(d);
+  chat.scrollTop = chat.scrollHeight;
+  return d;
+}
+
+function botSay(html, then) {
+  const t = document.createElement('div');
+  t.className = 'typing';
+  t.innerHTML = '<span></span><span></span><span></span>';
+  chat.appendChild(t);
+  chat.scrollTop = chat.scrollHeight;
+  setTimeout(() => {
+    t.remove();
+    addMsg('bot', html);
+    chat.scrollTop = chat.scrollHeight;
+    if (then) then();
+  }, 650);
+}
+
+function setHints(list) {
+  hints.innerHTML = '';
+  list.forEach(label => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.dataset.k = norm(label).replace(/[^a-z0-9]+/g, '-');
+    b.onclick = () => { txt.value = label; sendText(); };
+    hints.appendChild(b);
+  });
+}
+
+function sendText() {
+  const v = txt.value.trim();
+  if (!v) return;
+  txt.value = '';
+  addMsg('user', v);
+  handle(v);
+}
+
+// ---------- "IA" (parser de linguagem natural) ----------
+function handle(raw) {
+  const t = norm(raw);
+
+  if (stage === 'address') {
+    order.address = raw;
+    stage = 'shop';
+    return askPayment();
+  }
+  if (stage === 'troco') {
+    order.troco = raw;
+    stage = 'shop';
+    return confirmOrder();
+  }
+
+  if (/outro pedido|novo pedido|reinicia/.test(t)) {
+    cart = [];
+    order = {};
+    stage = 'shop';
+    return botSay(`Vamos lá! 😄 O que vai ser dessa vez?\n\nEx.: <i>"${biz.hintOrder}"</i>`, defaultHints);
+  }
+  if (/\b(oi|ola|bom dia|boa tarde|boa noite|eai|opa)\b/.test(t) && cart.length === 0) {
+    return botSay(`Olá! 👋 Seja bem-vindo ao <b>${biz.name}</b>!\nPode pedir escrevendo do seu jeito — eu entendo. 😉\n\nEx.: <i>"${biz.hintOrder}"</i>`, defaultHints);
+  }
+  if (/horario|funciona|aberto|abre|fecha/.test(t)) {
+    return botSay(`Funcionamos: <b>${biz.hours}</b> 🕐`, defaultHints);
+  }
+  if (/cardapio|menu|opcoes|o que tem/.test(t)) {
+    const list = biz.items.map(i => `▪️ ${i.n} — <b>${money(i.p)}</b>`).join('\n');
+    const ex = biz.extras.length
+      ? '\n\n<b>Adicionais:</b>\n' + biz.extras.map(e => `➕ ${e.n} — ${money(e.p)}`).join('\n')
+      : '';
+    return botSay(`Nosso cardápio ${biz.emoji}\n\n${list}${ex}\n\nÉ só me dizer o que quer! Ex.: <i>"${biz.hintOrder}"</i>`, defaultHints);
+  }
+  if (/finalizar|fechar|so isso|é isso|e so|mais nada|concluir/.test(t)) {
+    if (!cart.length) return botSay('Seu carrinho ainda está vazio! Me diga o que deseja. 😊', defaultHints);
+    return askDelivery();
+  }
+  if (/entrega|entregar|em casa|delivery/.test(t) && order.awaitingDelivery) {
+    order.awaitingDelivery = false;
+    order.delivery = true;
+    stage = 'address';
+    return botSay('Certo! Me envia o <b>endereço completo</b> 📍', () => setHints([]));
+  }
+  if (/retira|balcao|buscar|pego ai/.test(t) && order.awaitingDelivery) {
+    order.awaitingDelivery = false;
+    order.delivery = false;
+    return askPayment();
+  }
+  if (/\bpix\b/.test(t) && order.awaitingPay) return payPix();
+  if (/dinheiro/.test(t) && order.awaitingPay) {
+    order.awaitingPay = false;
+    order.pay = 'Dinheiro';
+    stage = 'troco';
+    return botSay('Precisa de <b>troco</b> pra quanto? (ou "não")', () => setHints(['não preciso de troco', '50']));
+  }
+  if (/cartao|credito|debito|maquininha/.test(t) && order.awaitingPay) {
+    order.awaitingPay = false;
+    order.pay = 'Cartão na ' + (order.delivery ? 'entrega' : 'retirada');
+    return confirmOrder();
+  }
+
+  // tentativa de extrair itens do pedido
+  const found = extractItems(t);
+
+  // sem item novo, mas citou adicionais e já tem item no carrinho → acrescenta no último
+  if (!found.added.length && biz.extras.length && cart.length) {
+    const wantsRemove = /tira|remove|sem /.test(t);
+    const mentioned = biz.extras.filter(e => e.k.some(ek => t.includes(ek)));
+    if (mentioned.length) {
+      const last = cart[cart.length - 1];
+      if (wantsRemove) {
+        last.extras = last.extras.filter(e => !mentioned.includes(e));
+        return botSay(`✅ Tirei ${mentioned.map(e => '<b>' + e.n.toLowerCase() + '</b>').join(', ')} do seu <b>${last.item.n}</b>.\n🛒 Total: <b>${money(cartTotal())}</b>\n\nMais alguma coisa?`, () =>
+          setHints(['finalizar pedido', 'ver cardápio']));
+      }
+      mentioned.forEach(e => { if (!last.extras.includes(e)) last.extras.push(e); });
+      const exList = last.extras.map(e => e.n.toLowerCase()).join(', ');
+      return botSay(`✅ Acrescentei! Seu <b>${last.item.n}</b> ficou com: ${exList}.\n🛒 Total: <b>${money(cartTotal())}</b>\n\nMais alguma coisa?`, () =>
+        setHints(['finalizar pedido', 'ver cardápio']));
+    }
+  }
+
+  // pediu açaí sem dizer o tamanho → pergunta
+  if (!found.added.length && /acai/.test(t) && biz === BIZ.rodrigo) {
+    return botSay('Boa escolha! 🍧 Qual tamanho você quer?\n\n▪️ 300ml — <b>R$ 14,00</b>\n▪️ 500ml — <b>R$ 18,00</b>\n▪️ 700ml — <b>R$ 24,00</b>\n▪️ Barca — <b>R$ 38,00</b>', () =>
+      setHints(['açaí 500 com ninho e morango', 'açaí 300', 'barca']));
+  }
+
+  if (found.added.length) {
+    const names = found.added.map(l => {
+      const ex = l.extras.length ? ' com ' + l.extras.map(e => e.n.toLowerCase()).join(', ') : '';
+      const nt = l.note ? ` (${l.note})` : '';
+      return `<b>${l.qty}x ${l.item.n}</b>${ex}${nt}`;
+    }).join('\n');
+    return botSay(`✅ Anotei!\n${names}\n\n🛒 Total até agora: <b>${money(cartTotal())}</b>\n\nMais alguma coisa?`, () =>
+      setHints(['finalizar pedido', 'ver cardápio']));
+  }
+
+  botSay(`Hmm, não achei isso no cardápio 🤔\nDigite <b>cardápio</b> pra ver as opções, ou peça assim: <i>"${biz.hintOrder}"</i>`, defaultHints);
+}
+
+function extractItems(t) {
+  // observações tipo "sem cebola" — guarda a posição pra associar ao item certo
+  const noteMatch = t.match(/sem ([a-z ]+?)(?=( e |,| com | quero |$))/);
+  const note = noteMatch ? 'sem ' + noteMatch[1].trim() : '';
+  const noteIdx = noteMatch ? t.indexOf(noteMatch[0]) : -1;
+
+  const matches = [];
+  biz.items.forEach(item => {
+    for (const kw of item.k) {
+      const idx = t.indexOf(kw);
+      if (idx === -1) continue;
+      // quantidade: procura número ou palavra logo antes da keyword
+      let qty = 1;
+      const before = t.slice(Math.max(0, idx - 12), idx);
+      const qm = before.match(/(\d+|um|uma|dois|duas|tres|três|quatro)\s*$/);
+      if (qm) qty = QTY[qm[1]] || parseInt(qm[1]) || 1;
+      // adicionais mencionados na frase (só se o negócio tiver)
+      const extras = biz.extras.filter(e => e.k.some(ek => t.includes(ek)));
+      matches.push({ item, idx, qty, extras, note: '' });
+      break;
+    }
+  });
+
+  // a observação pertence ao item citado logo antes do "sem …"
+  if (note && matches.length) {
+    const prev = matches.filter(m => m.idx < noteIdx).sort((a, b) => b.idx - a.idx)[0];
+    (prev || matches[0]).note = note;
+  }
+
+  const added = [];
+  matches.sort((a, b) => a.idx - b.idx).forEach(m => {
+    for (let q = 0; q < m.qty; q++) {
+      cart.push({ item: m.item, extras: [...m.extras], note: m.note, qty: 1 });
+    }
+    added.push(m);
+  });
+  return { added };
+}
+
+function defaultHints() {
+  setHints(['ver cardápio', biz.hintOrder, 'qual o horário?']);
+}
+
+function askDelivery() {
+  order.awaitingDelivery = true;
+  botSay(`Fechou! 🛒 Total: <b>${money(cartTotal())}</b>\n\nÉ pra <b>entrega</b> (+${money(biz.delivFee)}) ou <b>retirada</b>?`, () =>
+    setHints(['entrega', 'retirada']));
+}
+
+function askPayment() {
+  order.awaitingPay = true;
+  botSay('Como prefere pagar? 💰', () => setHints(['Pix', 'dinheiro', 'cartão']));
+}
+
+function payPix() {
+  order.awaitingPay = false;
+  order.pay = 'Pix (pago ✅)';
+  const fee = order.delivery ? biz.delivFee : 0;
+  const val = cartTotal() + fee;
+  botSay(`Perfeito! Segue o Pix de <b>${money(val)}</b> 👇`, () => {
+    // QR fake decorativo
+    let cells = '';
+    let seed = 7;
+    for (let i = 0; i < 121; i++) {
+      seed = (seed * 31 + 17) % 97;
+      cells += `<i class="${seed % 2 ? '' : 'w'}"></i>`;
+    }
+    const d = document.createElement('div');
+    d.className = 'msg bot';
+    d.innerHTML = `<div class="pix-box">💠 <b>Pix — ${money(val)}</b>
+      <div class="pix-qr">${cells}</div>
+      <div class="pix-code">00020126580014BR.GOV.BCB.PIX0136demo-${Date.now().toString(36)}520400005303986540${val.toFixed(2)}5802BR</div>
+      </div><span class="time">${now()}</span>`;
+    chat.appendChild(d);
+    chat.scrollTop = chat.scrollHeight;
+    setHints([]);
+    setTimeout(() => {
+      botSay('✅ <b>Pagamento confirmado!</b> Recebemos seu Pix. 🎉', confirmOrder);
+    }, 2500);
+  });
+}
+
+function confirmOrder() {
+  orderNum++;
+  const num = String(orderNum).padStart(3, '0');
+  const fee = order.delivery ? biz.delivFee : 0;
+  const totalVal = cartTotal() + fee;
+  const itemLines = cart.map(l => {
+    const ex = l.extras.length ? ' + ' + l.extras.map(e => e.n.toLowerCase()).join(', ') : '';
+    const nt = l.note ? ` (${l.note})` : '';
+    return `1x ${l.item.n}${ex}${nt} — ${money(lineTotal(l))}`;
+  }).join('\n');
+
+  const lines = [
+    `🧾 <b>PEDIDO #${num} CONFIRMADO!</b>`,
+    '',
+    itemLines,
+    order.delivery ? `Taxa de entrega — ${money(fee)}` : 'Retirada no balcão',
+    `<b>TOTAL: ${money(totalVal)}</b>`,
+    '',
+    order.delivery ? `📍 ${order.address}` : '',
+    `💰 ${order.pay}${order.troco && !/n[ãa]o/i.test(order.troco) ? ' (troco p/ R$ ' + order.troco + ')' : ''}`,
+    `⏱ Previsão: <b>${biz.prepMin} min</b>`,
+    '',
+    `Vou te avisando por aqui a cada etapa! ${biz.emoji}`,
+  ].filter(Boolean).join('\n');
+
+  botSay(lines, () => {
+    pushOrder(num, itemLines, totalVal);
+    setHints(['fazer outro pedido']);
+    stage = 'shop';
+  });
+
+  cart = [];
+  order = {};
+}
+
+// ---------- painel do dono ----------
+const STATUS = [
+  { label: '🕐 Recebido', btn: '👨‍🍳 Iniciar preparo', cls: '' },
+  { label: '👨‍🍳 Em preparo', btn: null, cls: 's1' }, // btn definido por entrega/retirada
+  { label: '✅ Finalizado', btn: null, cls: 's2' },
+];
+
+function pushOrder(num, itemLines, totalVal) {
+  const o = { num, itemLines, totalVal, status: 0, delivery: lastDelivery };
+  orders.unshift(o);
+  stats.orders++;
+  stats.revenue += totalVal;
+  renderPanel();
+  const badge = document.getElementById('orderBadge');
+  badge.style.display = '';
+  badge.textContent = orders.filter(x => x.status < 2).length;
+}
+
+let lastDelivery = false;
+
+function renderPanel() {
+  document.getElementById('stOrders').textContent = stats.orders;
+  document.getElementById('stRevenue').textContent = 'R$ ' + Math.round(stats.revenue);
+  document.getElementById('stTicket').textContent = 'R$ ' + Math.round(stats.revenue / stats.orders);
+  const list = document.getElementById('ordersList');
+  if (!orders.length) return;
+  list.innerHTML = '';
+  orders.forEach((o, i) => {
+    const st = STATUS[o.status];
+    const card = document.createElement('div');
+    card.className = 'order-card ' + st.cls;
+    let btnLabel = st.btn;
+    if (o.status === 1) btnLabel = o.delivery ? '🛵 Saiu pra entrega' : '🔔 Pronto pra retirada';
+    card.innerHTML = `
+      <div class="top"><span>Pedido #${o.num}</span><span class="st">${st.label}</span></div>
+      <div class="items">${o.itemLines}</div>
+      <div class="meta">${o.delivery ? '🛵 Entrega' : '🏪 Retirada'} · Total: <b>${money(o.totalVal)}</b></div>
+      ${btnLabel ? `<button data-k="avancar-${o.num}" onclick="advance(${i})">${btnLabel}</button>` : ''}
+    `;
+    list.appendChild(card);
+  });
+}
+
+function advance(i) {
+  const o = orders[i];
+  o.status++;
+  renderPanel();
+  const badge = document.getElementById('orderBadge');
+  badge.textContent = orders.filter(x => x.status < 2).length;
+  // avisa o cliente automaticamente
+  if (o.status === 1) {
+    addMsg('bot', `👨‍🍳 Seu pedido <b>#${o.num}</b> está sendo preparado!`);
+  } else if (o.status === 2) {
+    addMsg('bot', o.delivery
+      ? `🛵 Seu pedido <b>#${o.num}</b> saiu pra entrega! Chega em instantes.`
+      : `🔔 Seu pedido <b>#${o.num}</b> está pronto pra retirada!`);
+  }
+}
+
+// ---------- abas e negócio ----------
+function showTab(which) {
+  document.getElementById('phoneView').style.display = which === 'chat' ? 'flex' : 'none';
+  document.getElementById('panelView').style.display = which === 'panel' ? 'flex' : 'none';
+  document.getElementById('tabChat').classList.toggle('active', which === 'chat');
+  document.getElementById('tabPanel').classList.toggle('active', which === 'panel');
+}
+
+function setBiz(key) {
+  biz = BIZ[key];
+  document.getElementById('bizZaqueu').classList.toggle('active', key === 'zaqueu');
+  document.getElementById('bizRodrigo').classList.toggle('active', key === 'rodrigo');
+  document.getElementById('hName').textContent = biz.name;
+  document.getElementById('hAvatar').textContent = biz.emoji;
+  document.getElementById('pBizName').textContent = biz.name;
+  chat.innerHTML = '';
+  cart = [];
+  order = {};
+  stage = 'shop';
+  start();
+}
+
+function start() {
+  botSay(`Olá! 👋 Bem-vindo ao <b>${biz.name}</b>!\nSou o atendente com <b>IA</b> ✨ — pode escrever do seu jeito que eu entendo.\n\nEx.: <i>"${biz.hintOrder}"</i>`, defaultHints);
+}
+
+// registra se o pedido é entrega no momento da escolha
+const _origHandle = handle;
+handle = function (raw) {
+  const t = norm(raw);
+  if (order.awaitingDelivery && /entrega|entregar|em casa|delivery/.test(t)) lastDelivery = true;
+  if (order.awaitingDelivery && /retira|balcao|buscar|pego ai/.test(t)) lastDelivery = false;
+  return _origHandle(raw);
+};
+
+start();
+</script>
+</body>
+</html>
