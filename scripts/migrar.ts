@@ -6,7 +6,8 @@ for (const arquivo of [".env.local", ".env"]) {
   if (existsSync(arquivo)) process.loadEnvFile(arquivo);
 }
 
-const url = process.env.DATABASE_URL;
+// A trava de migração precisa de conexão direta; o Neon oferece essa variável além da conexão em pool.
+const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
 if (!url) {
   console.error("Defina DATABASE_URL para migrar o Postgres. Sem ela, o PGlite migra sozinho no desenvolvimento.");
   process.exit(1);

@@ -1,0 +1,35 @@
+# Preencha o arquivo .env ao lado deste (veja .env.example). Ele não vai para o git.
+services:
+  banco:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: acai
+      POSTGRES_DB: acai
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+    volumes:
+      - dados:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U acai -d acai"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      banco:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://acai:${POSTGRES_PASSWORD}@banco:5432/acai
+      AUTH_SECRET: ${AUTH_SECRET:?defina AUTH_SECRET no .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?defina ADMIN_PASSWORD no .env}
+      SITE_URL: ${SITE_URL:-}
+      STORE_WHATSAPP: ${STORE_WHATSAPP:-}
+    ports:
+      # Só na própria máquina: quem atende a internet é o proxy com HTTPS.
+      - "127.0.0.1:${PORTA_LOCAL:-3000}:3000"
+
+volumes:
+  dados:

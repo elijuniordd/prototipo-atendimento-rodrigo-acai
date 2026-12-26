@@ -5,7 +5,7 @@
 - Next.js (App Router) + TypeScript estrito, um único projeto para site, API e painel.
 - Tailwind CSS v4 com os tokens da marca em `src/app/globals.css`.
 - PostgreSQL via Drizzle ORM. Sem `DATABASE_URL`, usa PGlite (Postgres embutido) gravando em `.data/`, só para desenvolvimento e testes. Em produção, a falta de `DATABASE_URL` é erro.
-- Zod na entrada de toda rota. Vitest para regras de negócio, Playwright para o fluxo completo.
+- Zod na entrada de toda rota. Vitest para regras de negócio e para a camada de servidor (sobre PGlite), Playwright para o fluxo completo no build de produção.
 - Fontes locais por `@fontsource`: nada é buscado de terceiros em tempo de execução.
 
 ## Variáveis de ambiente
@@ -13,11 +13,14 @@
 | Nome | Uso |
 |---|---|
 | `DATABASE_URL` | Postgres. Obrigatória em produção |
+| `DATABASE_URL_UNPOOLED` | Opcional. Conexão direta, preferida pela migração quando `DATABASE_URL` passa por um pool |
 | `AUTH_SECRET` | Assina os cookies. Obrigatória em produção, mínimo de 32 caracteres |
 | `ADMIN_PASSWORD` | Senha inicial do painel. Deixa de valer quando o dono troca a senha no painel |
-| `SITE_URL` | Endereço público, usado no link de acompanhamento. Na falta, usa o host da requisição |
+| `SITE_URL` | Endereço público, usado no link de acompanhamento e nos metadados de compartilhamento, lido em tempo de execução. Na falta, usa o host da requisição |
 | `STORE_WHATSAPP` | Opcional. Número inicial da loja; depois é editado no painel |
+| `PG_POOL_MAX` | Opcional. Conexões por instância (padrão 3) |
 | `PGLITE_DIR`, `NEXT_DIST_DIR` | Só desenvolvimento: isolam banco e build |
+| `E2E_DATABASE_URL` | Só testes de ponta a ponta: Postgres onde é criado o banco `rodrigo_acai_e2e` |
 
 ## Pastas
 
@@ -29,7 +32,8 @@ src/app/(loja)/ páginas do cliente
 src/app/painel/ páginas do dono
 src/components/loja, src/components/painel, src/components/marca (copo ilustrado, logotipo)
 drizzle/        migrações geradas
-tests/          unit/ e e2e/
+scripts/        migrar.ts (usado por npm start) e senha.ts (redefine a senha do painel)
+tests/          unit/ e integracao/ (Vitest), e2e/ (Playwright)
 ```
 
 Dinheiro é sempre inteiro em centavos. Datas em UTC no banco e no fuso da loja na tela.
@@ -46,8 +50,8 @@ Dinheiro é sempre inteiro em centavos. Datas em UTC no banco e no fuso da loja 
 - `produto_grupos`: ligação N:N com ordem.
 - `imagens`: id, tipo, dados (bytea). Reduzidas no navegador antes do envio; limite de 600 KB; só JPEG, PNG ou WebP, conferidos pelos bytes iniciais.
 - `clientes`: telefone único, nome.
-- `aparelhos`: cliente, hash do cookie do aparelho, nome; único por (cliente, hash).
-- `enderecos`: aparelho, rua, numero, bairro, complemento, referencia.
+- `aparelhos`: cliente, hash do cookie do aparelho, nome; único por (cliente, hash). É o par telefone + aparelho: pedidos, endereços e o nome exibido pertencem a ele.
+- `enderecos`: aparelho, rua, numero, bairro, bairro_id (preenchido só com taxa por bairro; vira nulo se o bairro for excluído), complemento, referencia. Até 10 por aparelho.
 - `cupons`: codigo único, tipo (`percentual` ou `valor`), valor, minimo, validade, limite_usos, usos, ativo.
 - `pedidos`: numero sequencial, token público aleatório (128 bits ou mais), chave de idempotência única por aparelho, cliente, aparelho, nome e telefone copiados, tipo (`entrega` ou `retirada`), endereco (JSON), itens (JSON copiado), subtotal, desconto, taxa, total, cupom, pagamento, troco_para, observacao, status, motivo_cancelamento, criado_em, atualizado_em.
 - `pedido_eventos`: pedido, status, em.
@@ -63,9 +67,13 @@ Dinheiro é sempre inteiro em centavos. Datas em UTC no banco e no fuso da loja 
 
 **Cadastro por telefone.** Entrar pede telefone e nome, sem senha nem código. Como qualquer pessoa pode digitar o telefone de outra, endereços e histórico ficam ligados ao par telefone + aparelho: num aparelho novo a pessoa entra e pede normalmente, mas não vê dados antigos. Sair apaga a sessão e mantém o cookie do aparelho, então entrar de novo no mesmo aparelho recupera tudo. A resposta do login nunca revela se o telefone já existia.
 
-**Página do pedido.** `/pedido/[token]` abre para quem tem o link. Endereço e telefone só aparecem para o aparelho que fez o pedido. Consulta a cada 5 s com a aba visível, na volta à aba e na volta da conexão; para nos status finais.
+**Página do pedido.** `/pedido/[token]` abre para quem tem o link. "Aparelho dono" é a sessão ativa do par telefone + aparelho que fez o pedido: só ela vê sobrenome, telefone, endereço, observações e o botão de reenviar ao WhatsApp. Depois de sair, o mesmo aparelho volta a ver como visitante até entrar de novo. Consulta a cada 5 s com a aba visível, na volta à aba e na volta da conexão; para nos status finais.
 
-**Painel.** Uma senha. scrypt no banco, limite de tentativas por IP, cookie httpOnly/SameSite=Lax/Secure em produção com validade de 30 dias. Trocar a senha soma 1 em `versao_sessao` e derruba as outras sessões. Toda rota `/api/painel/*` confere a sessão no próprio handler. Rotas que gravam conferem `Origin`.
+**Painel.** Uma senha. scrypt no banco, login limitado (ver Limites), cookie httpOnly/SameSite=Lax/Secure em produção com validade de 30 dias. Trocar a senha soma 1 em `versao_sessao` e derruba as outras sessões. Toda rota `/api/painel/*` confere a sessão no próprio handler. Rotas que gravam conferem `Origin`. `npm run painel:senha` redefine a senha pela entrada padrão, derruba as sessões e limpa as tentativas.
+
+**Limites.** Janela fixa contada na tabela `tentativas`, com incremento atômico. Login do painel: 8 erros por IP e 100 erros no total a cada 15 min; a tentativa é contada antes de conferir a senha, e o acerto zera a contagem do IP e devolve a vaga do total. Por IP: entrar, pedidos e cupom, 20 a cada 10 min; troca de senha, 8 a cada 15 min. O IP vem de `X-Forwarded-For`, que só é confiável atrás de um proxy que o sobrescreva; por isso o login do painel tem o teto geral.
+
+**Produção.** `npm start` migra o banco (com trava consultiva) e sobe o `next start`. A imagem Docker é em estágios, sem as dependências de desenvolvimento, roda com o usuário `node`, respeita `PORT` e tem `HEALTHCHECK` em `/api/saude`. Essa rota só confirma que o processo responde, sem abrir conexão, para não impedir o banco de suspender nem reiniciar o site quando só o banco falha; `/api/saude?banco=1` confere o banco. O painel aberto consulta o banco a cada 5 s.
 
 **WhatsApp.** `https://wa.me/<número>?text=<mensagem codificada>`. O pedido é gravado primeiro; depois a tela troca o endereço para `/pedido/[token]` e abre o WhatsApp. A página do pedido mantém o botão para enviar de novo. Sem número configurado, o pedido chega só no painel e a tela explica isso.
 
@@ -75,9 +83,9 @@ Dinheiro é sempre inteiro em centavos. Datas em UTC no banco e no fuso da loja 
 
 Erros: `{ erro: { codigo, mensagem, campos? } }`, com mensagem pronta para a tela.
 
-Cliente: `GET /api/loja` (configuração pública, aberta/próxima abertura, bairros, cardápio) · `POST /api/entrar` · `POST /api/sair` · `GET|PATCH /api/eu` · `POST /api/eu/enderecos`, `DELETE /api/eu/enderecos/[id]` · `POST /api/cupom` · `POST /api/pedidos` · `GET /api/pedidos` (do aparelho) · `GET /api/pedidos/[token]` · `GET /api/imagens/[id]` · `GET /api/saude`.
+Cliente: `GET /api/loja` (configuração pública, aberta/próxima abertura, bairros, cardápio) · `POST /api/entrar` · `POST /api/sair` · `GET|PATCH /api/eu` · `POST /api/eu/enderecos`, `DELETE /api/eu/enderecos/[id]` · `POST /api/cupom` · `POST /api/pedidos` · `GET /api/pedidos` (do aparelho) · `GET /api/pedidos/[token]` · `GET /api/imagens/[id]` · `GET /api/saude` (`?banco=1` confere o banco).
 
-Dono: `POST /api/painel/entrar|sair|senha` · `GET /api/painel/pedidos?dia=` · `PATCH /api/painel/pedidos/[id]` · `GET|PUT /api/painel/configuracao` · `GET|POST /api/painel/{categorias,produtos,grupos,bairros,cupons}` e `PUT|DELETE .../[id]` · `PATCH` rápido de disponibilidade em produtos e opções · `POST /api/painel/imagens` · `GET /api/painel/resumo?de=&ate=`.
+Dono: `POST /api/painel/entrar|sair|senha` · `GET /api/painel/pedidos?dia=` · `PATCH /api/painel/pedidos/[id]` · `GET|PUT /api/painel/configuracao` · `GET|POST /api/painel/{categorias,produtos,grupos,bairros,cupons}` e `PUT|DELETE .../[id]` · `PATCH /api/painel/produtos/[id]` e `PATCH /api/painel/opcoes/[id]` com `{ disponivel }` (marcar como esgotado) · `POST /api/painel/imagens` · `GET /api/painel/resumo?de=&ate=`.
 
 ## Visual
 

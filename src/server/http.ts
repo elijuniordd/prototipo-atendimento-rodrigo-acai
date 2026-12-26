@@ -8,6 +8,7 @@ import {
   type SessaoCliente,
 } from "./auth";
 import { getDb, type Banco } from "./db";
+import { enderecoPublico } from "./endereco";
 import { emProducao } from "./env";
 import { ErroNegocio, invalido, naoAutorizado, naoEncontrado } from "./erros";
 import { limitar } from "./limite";
@@ -46,10 +47,7 @@ export function origemConfere(req: NextRequest): boolean {
 }
 
 export function enderecoDoSite(req: NextRequest): string {
-  if (process.env.SITE_URL) return process.env.SITE_URL.replace(/\/+$/, "");
-  const nomeHost = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? req.nextUrl.host;
-  const protocolo = req.headers.get("x-forwarded-proto")?.split(",")[0] ?? req.nextUrl.protocol.replace(":", "");
-  return `${protocolo}://${nomeHost}`;
+  return enderecoPublico(req.headers, req.nextUrl.protocol.replace(":", ""));
 }
 
 /** Envolve um handler: confere origem nas gravações, trata erros e desliga o cache. */
@@ -103,6 +101,12 @@ export function idDaRota(valor: string): number {
   return id;
 }
 
+/** Endereço de rede informado pelo proxy. Pode ser forjado onde não há proxy confiável na frente. */
+export function ipDaRequisicao(req: NextRequest): string {
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || req.headers.get("x-real-ip") || "local";
+  return ip.slice(0, 64);
+}
+
 /** Limite de tentativas por endereço de rede. */
 export async function limitarPorIp(
   { req, db }: { req: NextRequest; db: Banco },
@@ -110,8 +114,7 @@ export async function limitarPorIp(
   maximo: number,
   janelaSegundos: number,
 ): Promise<void> {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || req.headers.get("x-real-ip") || "local";
-  await limitar(db, `${nome}:${ip.slice(0, 64)}`, maximo, janelaSegundos);
+  await limitar(db, `${nome}:${ipDaRequisicao(req)}`, maximo, janelaSegundos);
 }
 
 const opcoesCookie = (dias: number) => ({

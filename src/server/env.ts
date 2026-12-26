@@ -10,3 +10,11 @@ export function segredoAuth(): string {
   if (emProducao()) throw new Error("Defina AUTH_SECRET com pelo menos 32 caracteres.");
   return SEGREDO_DE_DESENVOLVIMENTO;
 }
+
+/**
+ * O driver trata "prefer", "require" e "verify-ca" como "verify-full" e avisa a cada início.
+ * Escrever o modo por extenso mantém a mesma conferência de certificado, sem o aviso.
+ */
+export function urlDoBanco(url: string): string {
+  return url.replace(/([?&]sslmode=)(prefer|require|verify-ca)(?=&|$)/, "$1verify-full");
+}

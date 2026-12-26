@@ -20,7 +20,7 @@ import {
 } from "@/server/cardapio";
 import { entrar, listarEnderecos } from "@/server/clientes";
 import { criarPglite, type Banco } from "@/server/db";
-import { limitar } from "@/server/limite";
+import { comLimiteDeSenha, limitar } from "@/server/limite";
 import { lerConfiguracao, lerLoja, salvarConfiguracao } from "@/server/loja";
 import { listarCupons, mudarStatus, pedidosDoDia, resumo, salvarBairro, salvarCupom } from "@/server/painel";
 import { criarPedido, lerPedido } from "@/server/pedidos";
@@ -248,5 +248,40 @@ describe("privacidade, status e painel", () => {
     for (let i = 0; i < 3; i++) await limitar(db, "x", 3, 60, ABERTA);
     await expect(limitar(db, "x", 3, 60, ABERTA)).rejects.toMatchObject({ status: 429 });
     await expect(limitar(db, "x", 3, 60, new Date(ABERTA.getTime() + 60_000))).resolves.toBeUndefined();
+  });
+});
+
+describe("limite do login do painel", () => {
+  const AGORA = new Date("2026-12-26T18:00:00Z");
+  const tentar = (ip: string, senha: string, agora = AGORA) =>
+    comLimiteDeSenha(db, ip, () => entrarPainel(db, senha), agora).then(
+      () => "entrou",
+      (erro: { codigo: string }) => erro.codigo,
+    );
+  const contar = (lista: string[], codigo: string) => lista.filter((r) => r === codigo).length;
+
+  it("barra o nono erro do mesmo endereço, inclusive em paralelo", async () => {
+    const resultados = await Promise.all(Array.from({ length: 20 }, () => tentar("1.1.1.1", "errada")));
+    expect(contar(resultados, "senha_incorreta")).toBe(8);
+    expect(contar(resultados, "muitas_tentativas")).toBe(12);
+    expect(await tentar("1.1.1.1", "acai123")).toBe("muitas_tentativas");
+    expect(await tentar("2.2.2.2", "acai123")).toBe("entrou");
+    expect(await tentar("1.1.1.1", "acai123", new Date(AGORA.getTime() + 900_000))).toBe("entrou");
+  });
+
+  it("acerto zera a contagem daquele endereço", async () => {
+    for (let rodada = 0; rodada < 3; rodada++) {
+      for (let i = 0; i < 7; i++) expect(await tentar("1.1.1.1", "errada")).toBe("senha_incorreta");
+      expect(await tentar("1.1.1.1", "acai123")).toBe("entrou");
+    }
+  });
+
+  it("tem teto geral de 100 erros mesmo trocando de endereço, e acertos não contam", async () => {
+    for (let i = 0; i < 5; i++) expect(await tentar("9.9.9.9", "acai123")).toBe("entrou");
+    const resultados = await Promise.all(Array.from({ length: 120 }, (_, i) => tentar(`10.0.0.${i}`, "errada")));
+    expect(contar(resultados, "senha_incorreta")).toBe(100);
+    expect(contar(resultados, "muitas_tentativas")).toBe(20);
+    expect(await tentar("3.3.3.3", "acai123")).toBe("muitas_tentativas");
+    expect(await tentar("geral", "acai123")).toBe("muitas_tentativas");
   });
 });

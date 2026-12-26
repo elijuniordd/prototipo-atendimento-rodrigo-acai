@@ -6,5 +6,5 @@ export default defineConfig([
   ...nextVitals,
   ...nextTs,
   { rules: { "@typescript-eslint/no-unused-vars": ["warn", { ignoreRestSiblings: true }] } },
-  globalIgnores([".next*/**", "node_modules/**", ".data/**", "drizzle/**", "next-env.d.ts"]),
+  globalIgnores([".next*/**", "node_modules/**", ".data/**", "drizzle/**", "next-env.d.ts", "playwright-report/**", "test-results/**"]),
 ]);

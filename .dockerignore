@@ -1,0 +1,15 @@
+.git
+.env*
+.data
+.next*
+node_modules
+coverage
+playwright-report
+test-results
+tests
+docs
+*.tsbuildinfo
+next-env.d.ts
+Dockerfile
+docker-compose.yml
+*.dump

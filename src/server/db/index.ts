@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
-import { emProducao } from "@/server/env";
+import { emProducao, urlDoBanco } from "@/server/env";
 import * as esquema from "./esquema";
 
 export type Banco = PgDatabase<PgQueryResultHKT, typeof esquema>;
@@ -11,7 +11,7 @@ async function criarPostgres(url: string): Promise<Banco> {
   const { drizzle } = await import("drizzle-orm/node-postgres");
   // Poucas conexões por instância: em ambiente serverless há muitas instâncias ao mesmo tempo.
   const pool = new Pool({
-    connectionString: url,
+    connectionString: urlDoBanco(url),
     max: Number(process.env.PG_POOL_MAX) || 3,
     idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 10_000,

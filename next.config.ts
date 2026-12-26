@@ -18,7 +18,6 @@ const csp = [
 
 const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
-  output: "standalone",
   serverExternalPackages: ["@electric-sql/pglite"],
   poweredByHeader: false,
   // Impede o "next dev" de criar arquivos de instruções na raiz do projeto.
