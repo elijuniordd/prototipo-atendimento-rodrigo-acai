@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: rodrigo-acai
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/saude
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: ADMIN_SENHA
+        sync: false
+      - key: WHATSAPP_LOJA
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_TOKEN
+        sync: false
