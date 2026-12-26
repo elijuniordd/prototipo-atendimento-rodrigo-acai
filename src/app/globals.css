@@ -43,3 +43,180 @@
     }
   }
 }
+
+/* Peças das telas do cliente */
+@layer components {
+  .botao {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 999px;
+    padding: 0.5rem 1.25rem;
+    font-weight: 700;
+    text-align: center;
+    cursor: pointer;
+  }
+  .botao:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+  .botao-principal {
+    min-height: 3.25rem;
+    background: var(--color-banana);
+    color: var(--color-polpa);
+    font-size: 1.0625rem;
+  }
+  .botao-principal:hover:not(:disabled) {
+    background: #f5be14;
+  }
+  .botao-contorno {
+    border: 2px solid var(--color-acai);
+    color: var(--color-acai);
+  }
+  .botao-contorno:hover:not(:disabled) {
+    background: var(--color-espuma);
+  }
+  .botao-texto {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    font-weight: 700;
+    color: var(--color-acai);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+
+  .campo {
+    width: 100%;
+    min-height: 3rem;
+    border: 1.5px solid #a98fb0;
+    border-radius: 0.625rem;
+    background: var(--color-branco);
+    padding: 0.625rem 0.875rem;
+    font-size: 1rem;
+  }
+  .campo[aria-invalid="true"] {
+    border-color: var(--color-morango);
+    border-width: 2px;
+  }
+  .campo::placeholder {
+    color: #76607c;
+  }
+
+  /* Opção de escolha única: o rádio fica escondido e o rótulo inteiro é o alvo. */
+  .escolha {
+    position: relative;
+    display: flex;
+    min-height: 3.25rem;
+    flex-direction: column;
+    justify-content: center;
+    border: 1.5px solid #cdbbd3;
+    border-radius: 0.75rem;
+    padding: 0.625rem 0.875rem;
+    cursor: pointer;
+  }
+  .escolha:has(input:checked) {
+    border-color: var(--color-acai);
+    background: var(--color-espuma);
+    box-shadow: inset 0 0 0 1px var(--color-acai);
+  }
+  .escolha:has(input:focus-visible) {
+    outline: 3px solid var(--color-acai);
+    outline-offset: 2px;
+  }
+  .escolha input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .folha {
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100dvh - 1.5rem);
+    margin: auto 0 0;
+    padding: 0;
+    border: 0;
+    border-radius: 1.5rem 1.5rem 0 0;
+    background: var(--color-branco);
+    color: var(--color-polpa);
+    overflow: hidden;
+  }
+  .folha[open] {
+    display: flex;
+    flex-direction: column;
+    animation: subir 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .folha::backdrop {
+    background: rgb(36 8 40 / 0.62);
+  }
+  @media (min-width: 48rem) {
+    .folha {
+      margin: auto;
+      max-width: 32rem;
+      max-height: min(44rem, calc(100dvh - 3rem));
+      border-radius: 1.5rem;
+    }
+    .folha.folha-larga {
+      max-width: 60rem;
+      height: min(44rem, calc(100dvh - 3rem));
+    }
+  }
+
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+}
+
+.camada {
+  transition: transform 0.45s cubic-bezier(0.3, 0.9, 0.3, 1);
+}
+.recipiente {
+  transition: transform 0.4s cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+.camada-entra {
+  animation: cair 0.55s cubic-bezier(0.3, 1.25, 0.5, 1) both;
+}
+.camada-sai {
+  animation: sair 0.28s ease-in both;
+}
+.camada-enche {
+  animation: encher 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes cair {
+  from {
+    transform: translateY(-90px);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+}
+@keyframes sair {
+  to {
+    transform: translateY(-46px);
+    opacity: 0;
+  }
+}
+@keyframes encher {
+  from {
+    transform: translateY(150px);
+  }
+}
+@keyframes subir {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+.sem-barra {
+  scrollbar-width: none;
+}
+.sem-barra::-webkit-scrollbar {
+  display: none;
+}

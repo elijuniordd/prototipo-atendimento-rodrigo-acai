@@ -1,8 +1,8 @@
-export default function PaginaInicial() {
-  return (
-    <main className="mx-auto max-w-md p-6">
-      <h1 className="text-3xl text-acai">Rodrigo Açaí</h1>
-      <p className="mt-2">O cardápio está em montagem.</p>
-    </main>
-  );
+import { Cardapio } from "@/components/loja/Cardapio";
+import { lerLojaNoServidor } from "@/components/loja/servidor";
+
+export const dynamic = "force-dynamic";
+
+export default async function PaginaInicial() {
+  return <Cardapio inicial={await lerLojaNoServidor()} />;
 }
